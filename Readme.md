@@ -149,6 +149,15 @@ http://127.0.0.1:5000/
 
 Enter a question about the documents you indexed and submit it to receive an answer.
 
+## Keyboard Shortcuts
+
+This is a web application — no custom keyboard shortcuts in the backend.  
+Frontend (browser) standard shortcuts apply:
+- `Enter` in search box → Submit query
+- `Tab` → Navigate form fields
+- `Ctrl+L` → Focus address bar
+- `F5` / `Ctrl+R` → Reload page
+
 ## What I Learned
 
 - Understanding Retrieval-Augmented Generation architecture.
@@ -173,6 +182,36 @@ Enter a question about the documents you indexed and submit it to receive an ans
 - Add automated tests using Pytest.
 - Introduce configurable model settings.
 - Add Docker support and deployment documentation.
+
+## Contributor Assessment
+
+**Would a new contributor understand this project today?**
+
+**Yes.** This is one of the better-documented repos in the portfolio.
+
+**Strengths:**
+- Clear architecture explanation with two-stage breakdown
+- Complete run instructions with all prerequisites
+- Project structure diagram
+- Honest status assessment ("functional prototype / learning project")
+- Specific improvement ideas with technical depth
+
+**Gaps for contributors:**
+- No `CONTRIBUTING.md` or contribution guidelines
+- No issue templates or PR templates
+- No `.env.example` (though config is minimal — mostly paths in `config.py`)
+- No automated tests — adding `pytest` + `TestClient` would be high value
+- `requirement.txt` not `requirements.txt` (naming inconsistency)
+- No Dockerfile for easy deployment
+- Frontend is minimal — could use a `static/` and `templates/` structure guide
+
+**Recommended first steps for a new contributor:**
+1. Add `CONTRIBUTING.md` with code style, test instructions
+2. Add `pytest` tests for ingestion pipeline and query endpoint
+3. Create `.env.example` for any future config (Ollama host, model names)
+4. Rename `requirement.txt` → `requirements.txt`
+5. Add Dockerfile + docker-compose.yml
+6. Improve frontend: show source citations, add conversation history
 
 ## Development Status
 
