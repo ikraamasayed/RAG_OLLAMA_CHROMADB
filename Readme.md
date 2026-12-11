@@ -1,222 +1,86 @@
-# Local Document Q&A — RAG with Ollama and ChromaDB
+# Local Document Q&A (RAG with Ollama and ChromaDB)
 
-A local document question-answering application built using **Python, Flask, LangChain, Ollama, and ChromaDB**.
+Ask questions about your own PDF and TXT files through a small web page, with everything running on your machine. Documents are split into chunks, embedded locally, stored in ChromaDB, and the three closest chunks are given to a local model to write the answer.
 
-The application implements a Retrieval-Augmented Generation (RAG) pipeline that allows users to ask questions about their own PDF and TXT documents through a simple web interface.
+No cloud API key and no data leaving the machine.
 
-Instead of sending entire documents to an LLM, the application retrieves relevant text chunks from a local vector database and uses them as context to generate answers.
+## Stack
 
-## Technologies Used
+- Python, Flask
+- LangChain for loading, splitting and prompting
+- Ollama for both the embedding model (`nomic-embed-text`) and the chat model (`mistral`)
+- ChromaDB as the local vector store
+- PyPDF for PDF loading
+- HTML, CSS and a little JavaScript for the page
 
-- **Python** – Application logic
-- **Flask** – Web application and HTTP endpoints
-- **LangChain** – Document processing and RAG workflow
-- **Ollama** – Local LLM and embedding inference
-- **Mistral** – Answer generation
-- **nomic-embed-text** – Text embedding model
-- **ChromaDB** – Persistent vector database
-- **PyPDF** – PDF document loading
-- **HTML, CSS, JavaScript** – Web interface
+## How it works
 
-## Features
+**1. Ingest** (`ingest.py`)
 
-- Ingest PDF and TXT documents.
-- Split documents into overlapping text chunks.
-- Generate embeddings locally using Ollama.
-- Store document vectors in ChromaDB.
-- Retrieve the three most relevant chunks for a question.
-- Generate context-based answers using Mistral.
-- Ask questions through a browser-based interface.
-- Display a loading indicator while processing queries.
+1. Loads every `.txt` and `.pdf` under `docs/`.
+2. Splits them into 1,000-character chunks with 200 characters of overlap.
+3. Embeds each chunk with `nomic-embed-text` through Ollama.
+4. Writes the vectors to `db/chroma_db`.
 
-## How It Works
+**2. Ask** (`app.py` and `rag_logic.py`)
 
-The application has two main stages.
+1. The page posts the question to `/query`.
+2. The retriever pulls the 3 most similar chunks.
+3. Those chunks plus the question go into a prompt for `mistral`.
+4. The answer comes back as JSON and is shown on the page.
 
-### 1. Document Ingestion
+## Files
 
-The `ingest.py` script:
-
-1. Loads PDF and TXT files from the `docs/` directory.
-2. Splits documents into chunks.
-3. Uses a chunk size of 1,000 characters and overlap of 200 characters.
-4. Generates embeddings using `nomic-embed-text`.
-5. Stores the resulting vectors in ChromaDB.
-
-### 2. Retrieval and Answer Generation
-
-When a user submits a question:
-
-1. Flask receives the question through the `/query` endpoint.
-2. The question is converted into an embedding.
-3. ChromaDB retrieves the three most relevant document chunks.
-4. Retrieved content is inserted into an LLM prompt.
-5. Mistral generates an answer using the retrieved context.
-6. Flask returns the answer as JSON.
-7. The browser displays the response.
-
-## Project Structure
-
-```text
-RAG_OLLAMA_CHROMADB/
-│
-├── app.py                 # Flask application
-├── config.py              # Document and database paths
-├── ingest.py              # Document ingestion pipeline
-├── rag_logic.py           # Retrieval and generation logic
-├── requirement.txt        # Python dependencies
-│
-├── docs/                  # User-provided PDF and TXT files
-├── db/
-│   └── chroma_db/          # Persistent vector database
-│
-├── templates/
-│   └── index.html         # Web interface
-│
-└── static/
-    └── style.css          # Interface styling
+```
+app.py               # Flask app: "/" renders the page, "/query" answers
+rag_logic.py         # retrieve top 3 chunks, build the prompt, call Ollama
+ingest.py            # load docs/, chunk, embed, persist to ChromaDB
+query.py             # command-line version of the same query flow
+config.py            # DOCS_PATH ("docs") and DB_PATH (db/chroma_db)
+templates/index.html # the page
+static/style.css
+requirement.txt
 ```
 
-## How to Run Locally
+## Setup
 
-### Prerequisites
-
-- Python 3.10+
-- Git
-- Ollama installed and running
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/ikraamasayed/RAG_OLLAMA_CHROMADB.git
-cd RAG_OLLAMA_CHROMADB
-```
-
-### 2. Create a virtual environment
-
-```bash
-python -m venv .venv
-```
-
-Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -r requirement.txt
-```
-
-### 4. Download the required Ollama models
+You need [Ollama](https://ollama.com) installed and running, plus the two models:
 
 ```bash
 ollama pull nomic-embed-text
 ollama pull mistral
 ```
 
-Ensure Ollama is running before proceeding.
-
-### 5. Add documents
-
-Create a `docs/` directory in the project root and place your PDF or TXT files inside it.
-
-Supported formats:
-- `.pdf`
-- `.txt`
-
-### 6. Build the vector database
+Then:
 
 ```bash
-python ingest.py
+git clone https://github.com/ikraamasayed/RAG_OLLAMA_CHROMADB.git
+cd RAG_OLLAMA_CHROMADB
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirement.txt
+
+mkdir docs                      # the folder is git-ignored, create it yourself
+cp /path/to/your/files.pdf docs/
+
+python ingest.py                # builds db/chroma_db
+python app.py                   # open http://127.0.0.1:5000
 ```
 
-This processes the documents and stores their embeddings in `db/chroma_db/`.
+Ingest again whenever you add or change documents.
 
-### 7. Start the Flask application
+## Status
 
-```bash
-python app.py
-```
+Working prototype. Ingest, retrieval, generation and the web page all function; what it does not have is source citations in the answer, conversation history, any tests, or a way to change the models from the page (they are set in `rag_logic.py`).
 
-### 8. Open the application
+Known rough edges:
 
-Visit:
+- `query.py`, the command-line variant, uses a Windows-style path (`db\chroma_db`). Change it if you are on macOS or Linux, or just use the Flask app.
+- `requirement.txt` lists some packages the app does not import (langgraph, langchain-openai) and is named without the plural.
+- Retrieval is fixed at `k=3` and there is no relevance filtering, so an off-topic question still gets an answer built from whatever was closest.
 
-http://127.0.0.1:5000/
+## License
 
-Enter a question about the documents you indexed and submit it to receive an answer.
+MIT, see `LICENSE`.
 
-## Keyboard Shortcuts
-
-This is a web application — no custom keyboard shortcuts in the backend.  
-Frontend (browser) standard shortcuts apply:
-- `Enter` in search box → Submit query
-- `Tab` → Navigate form fields
-- `Ctrl+L` → Focus address bar
-- `F5` / `Ctrl+R` → Reload page
-
-## What I Learned
-
-- Understanding Retrieval-Augmented Generation architecture.
-- Loading and processing PDF and text documents.
-- Document chunking and overlap strategies.
-- Generating text embeddings using Ollama.
-- Working with ChromaDB as a persistent vector store.
-- Implementing semantic similarity retrieval.
-- Connecting retrieved context to a local LLM.
-- Building a Flask application around an AI pipeline.
-- Connecting frontend requests to Python backend logic.
-
-## Potential Improvements
-
-- Add document upload and management functionality.
-- Implement document deduplication and re-indexing.
-- Display source filenames and page-level citations.
-- Improve retrieval quality using metadata filtering and reranking.
-- Add conversation history.
-- Improve API validation and exception handling.
-- Secure frontend rendering of generated answers.
-- Add automated tests using Pytest.
-- Introduce configurable model settings.
-- Add Docker support and deployment documentation.
-
-## Contributor Assessment
-
-**Would a new contributor understand this project today?**
-
-**Yes.** This is one of the better-documented repos in the portfolio.
-
-**Strengths:**
-- Clear architecture explanation with two-stage breakdown
-- Complete run instructions with all prerequisites
-- Project structure diagram
-- Honest status assessment ("functional prototype / learning project")
-- Specific improvement ideas with technical depth
-
-**Gaps for contributors:**
-- No `CONTRIBUTING.md` or contribution guidelines
-- No issue templates or PR templates
-- No `.env.example` (though config is minimal — mostly paths in `config.py`)
-- No automated tests — adding `pytest` + `TestClient` would be high value
-- `requirement.txt` not `requirements.txt` (naming inconsistency)
-- No Dockerfile for easy deployment
-- Frontend is minimal — could use a `static/` and `templates/` structure guide
-
-**Recommended first steps for a new contributor:**
-1. Add `CONTRIBUTING.md` with code style, test instructions
-2. Add `pytest` tests for ingestion pipeline and query endpoint
-3. Create `.env.example` for any future config (Ollama host, model names)
-4. Rename `requirement.txt` → `requirements.txt`
-5. Add Dockerfile + docker-compose.yml
-6. Improve frontend: show source citations, add conversation history
-
-## Development Status
-
-**Status: Functional prototype / learning project.**
-
-The repository contains the document ingestion, vector retrieval, LLM generation, and Flask interface components. Reproducible setup, source attribution, automated testing, and production hardening remain future improvements.
-
-**Author:** [Ikraama Sayed](https://github.com/ikraamasayed)
+**Author:** [Ikrama Sayed](https://github.com/ikraamasayed)
